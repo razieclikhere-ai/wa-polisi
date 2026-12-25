@@ -233,7 +233,7 @@ export default function ParentPanel({
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#111B21' }}>
                 <ShieldCheck size={15} color="#1DAB61" /> WA Polisi
               </div>
-              <div style={{ marginTop: 2 }}>Versi 1.0.0 (Release)</div>
+              <div style={{ marginTop: 2 }}>Versi 1.0.1 (Release)</div>
             </div>
           </div>
         )}

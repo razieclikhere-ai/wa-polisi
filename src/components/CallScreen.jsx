@@ -45,18 +45,57 @@ export default function CallScreen({
   const rtClientRef = useRef(null);
   const mutedRef = useRef(false);
   const statusRef = useRef(status);
+  const isEndedRef = useRef(false);
+  const listenTimerRef = useRef(null);
   const historyRef = useRef([]);
   const turnIndexRef = useRef(0);
   const rememberedNameRef = useRef('');
+
+  const clearVoiceCallbacks = () => {
+    clearTimeout(listenTimerRef.current);
+    listenTimerRef.current = null;
+    if (typeof window !== 'undefined') {
+      window.__onPoliceSpeechStart = null;
+      window.__onPoliceSpeechEnd = null;
+      window.__onUserSpeechStart = null;
+      window.__onUserSpeechEnd = null;
+      window.__onUserSpeechResult = null;
+      window.__onUserPartialSpeech = null;
+      window.__onVoiceStatus = null;
+    }
+  };
+
+  // Activate native call screen wake lock + proximity sensor as soon as CallScreen mounts
+  useEffect(() => {
+    isEndedRef.current = false;
+    if (window.AndroidVoice?.startCallSession) {
+      try { window.AndroidVoice.startCallSession(); } catch {}
+    }
+    return () => {
+      isEndedRef.current = true;
+      statusRef.current = 'ended';
+      clearVoiceCallbacks();
+      soundEngine.stop();
+      rtClientRef.current?.disconnect();
+      rtClientRef.current = null;
+      stopSpeaking();
+      if (window.AndroidVoice?.endCallSession) {
+        try { window.AndroidVoice.endCallSession(); } catch {}
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const wasMuted = mutedRef.current;
     mutedRef.current = muted;
     rtClientRef.current?.setMuted(muted);
     if (muted && window.AndroidVoice?.stopListening) {
+      clearTimeout(listenTimerRef.current);
       try { window.AndroidVoice.stopListening(); } catch {}
-    } else if (wasMuted && !muted && statusRef.current === 'connected' && !rtClientRef.current) {
-      setTimeout(() => startNativeListen(), 250);
+    } else if (wasMuted && !muted && !isEndedRef.current && statusRef.current === 'connected' && !rtClientRef.current) {
+      listenTimerRef.current = setTimeout(() => {
+        if (!isEndedRef.current) startNativeListen();
+      }, 250);
     }
   }, [muted]);
 
@@ -113,6 +152,7 @@ export default function CallScreen({
 
     return () => {
       clearInterval(timer);
+      clearTimeout(listenTimerRef.current);
       rtClientRef.current?.disconnect();
       rtClientRef.current = null;
       stopSpeaking();
@@ -123,29 +163,34 @@ export default function CallScreen({
   }, [status]);
 
   const startNativeFallback = () => {
+    if (isEndedRef.current) return;
     const opening = getOpeningLine(contact, settings);
     historyRef.current = [{ from: 'police', text: opening }];
     setVoiceState('speaking');
     speakPolice(
       opening,
       contact,
-      () => setVoiceState('speaking'),
+      () => { if (!isEndedRef.current) setVoiceState('speaking'); },
       () => {
+        if (isEndedRef.current || statusRef.current !== 'connected') return;
         setVoiceState('listening');
-        if (!mutedRef.current && statusRef.current === 'connected') {
-          setTimeout(() => startNativeListen(), 300);
+        if (!mutedRef.current) {
+          clearTimeout(listenTimerRef.current);
+          listenTimerRef.current = setTimeout(() => {
+            if (!isEndedRef.current && statusRef.current === 'connected') startNativeListen();
+          }, 300);
         }
       }
     );
   };
 
   const startNativeListen = () => {
-    if (mutedRef.current || statusRef.current !== 'connected') return;
+    if (isEndedRef.current || mutedRef.current || statusRef.current !== 'connected') return;
     if (window.AndroidVoice?.startListening) {
-      window.__onUserSpeechStart = () => setVoiceState('listening');
+      window.__onUserSpeechStart = () => { if (!isEndedRef.current) setVoiceState('listening'); };
       window.__onUserSpeechEnd = () => {};
       window.__onUserSpeechResult = async (transcript) => {
-        if (!transcript || !transcript.trim()) return;
+        if (isEndedRef.current || statusRef.current !== 'connected' || !transcript || !transcript.trim()) return;
         const spokenName = extractSpokenChildName(transcript.trim());
         if (spokenName) rememberedNameRef.current = spokenName;
 
@@ -160,6 +205,7 @@ export default function CallScreen({
           turnIndex: nextTurn,
           rememberedName: rememberedNameRef.current,
         });
+        if (isEndedRef.current || statusRef.current !== 'connected') return;
         historyRef.current = [
           ...historyRef.current,
           { from: 'user', text: transcript.trim() },
@@ -168,11 +214,15 @@ export default function CallScreen({
         speakPolice(
           reply,
           contact,
-          () => setVoiceState('speaking'),
+          () => { if (!isEndedRef.current) setVoiceState('speaking'); },
           () => {
+            if (isEndedRef.current || statusRef.current !== 'connected') return;
             setVoiceState('listening');
-            if (!mutedRef.current && statusRef.current === 'connected') {
-              setTimeout(() => startNativeListen(), 300);
+            if (!mutedRef.current) {
+              clearTimeout(listenTimerRef.current);
+              listenTimerRef.current = setTimeout(() => {
+                if (!isEndedRef.current && statusRef.current === 'connected') startNativeListen();
+              }, 300);
             }
           }
         );
@@ -184,21 +234,31 @@ export default function CallScreen({
   };
 
   const handleBargeIn = () => {
+    if (isEndedRef.current) return;
     if (rtClientRef.current) {
       rtClientRef.current.sendEvent({ type: 'response.cancel' });
       setVoiceState('interrupted');
     } else {
       stopSpeaking();
       setVoiceState('interrupted');
-      setTimeout(() => startNativeListen(), 200);
+      clearTimeout(listenTimerRef.current);
+      listenTimerRef.current = setTimeout(() => {
+        if (!isEndedRef.current && statusRef.current === 'connected') startNativeListen();
+      }, 200);
     }
   };
 
   const handleHangup = () => {
+    isEndedRef.current = true;
+    statusRef.current = 'ended';
+    clearVoiceCallbacks();
     soundEngine.stop();
     rtClientRef.current?.disconnect();
+    rtClientRef.current = null;
     stopSpeaking();
-    if (window.AndroidVoice?.stopListening) {
+    if (window.AndroidVoice?.endCallSession) {
+      try { window.AndroidVoice.endCallSession(); } catch {}
+    } else if (window.AndroidVoice?.stopListening) {
       try { window.AndroidVoice.stopListening(); } catch {}
     }
     onEndCall();

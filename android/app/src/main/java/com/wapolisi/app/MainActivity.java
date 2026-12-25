@@ -1,17 +1,20 @@
 package com.wapolisi.app;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
@@ -29,8 +32,10 @@ public class MainActivity extends BridgeActivity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private SpeechRecognizer speechRecognizer;
-    private boolean keepListening = false;
+    private volatile boolean callActive = false;
+    private volatile boolean keepListening = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock proximityWakeLock;
 
     // Queue pending speech if user places a call before TTS finishes cold-start init
     private String pendingText = null;
@@ -50,21 +55,27 @@ public class MainActivity extends BridgeActivity {
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override
                     public void onStart(String utteranceId) {
-                        evalJs("window.__onPoliceSpeechStart && window.__onPoliceSpeechStart()");
+                        if (callActive) {
+                            evalJs("window.__onPoliceSpeechStart && window.__onPoliceSpeechStart()");
+                        }
                     }
 
                     @Override
                     public void onDone(String utteranceId) {
-                        evalJs("window.__onPoliceSpeechEnd && window.__onPoliceSpeechEnd()");
+                        if (callActive) {
+                            evalJs("window.__onPoliceSpeechEnd && window.__onPoliceSpeechEnd()");
+                        }
                     }
 
                     @Override
                     public void onError(String utteranceId) {
-                        evalJs("window.__onPoliceSpeechEnd && window.__onPoliceSpeechEnd()");
+                        if (callActive) {
+                            evalJs("window.__onPoliceSpeechEnd && window.__onPoliceSpeechEnd()");
+                        }
                     }
                 });
 
-                if (pendingText != null) {
+                if (pendingText != null && callActive) {
                     String textToSpeak = pendingText;
                     pendingText = null;
                     speakInternal(textToSpeak, pendingPitch, pendingRate, pendingGender);
@@ -81,7 +92,7 @@ public class MainActivity extends BridgeActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_AUDIO && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            if (keepListening) {
+            if (callActive && keepListening) {
                 startNativeListening();
             }
         }
@@ -94,6 +105,56 @@ public class MainActivity extends BridgeActivity {
                 wv.evaluateJavascript(script, null);
             }
         });
+    }
+
+    private void acquireCallScreenAndProximity() {
+        mainHandler.post(() -> {
+            try {
+                // Keep screen awake while on a call
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+                // Turn screen off automatically when phone is held against ear (proximity sensor)
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                    if (proximityWakeLock == null) {
+                        proximityWakeLock = pm.newWakeLock(
+                            PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,
+                            "wapolisi:ProximityCallLock"
+                        );
+                        proximityWakeLock.setReferenceCounted(false);
+                    }
+                    if (!proximityWakeLock.isHeld()) {
+                        proximityWakeLock.acquire(30 * 60 * 1000L); // max 30 min safety timeout
+                    }
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void releaseCallScreenAndProximity() {
+        mainHandler.post(() -> {
+            try {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (proximityWakeLock != null && proximityWakeLock.isHeld()) {
+                    proximityWakeLock.release();
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void destroySpeechRecognizerNow() {
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.stopListening();
+            } catch (Exception ignored) {}
+            try {
+                speechRecognizer.cancel();
+            } catch (Exception ignored) {}
+            try {
+                speechRecognizer.destroy();
+            } catch (Exception ignored) {}
+            speechRecognizer = null;
+        }
     }
 
     private void selectHumanIndonesianVoice(String gender) {
@@ -135,11 +196,11 @@ public class MainActivity extends BridgeActivity {
 
     private void speakInternal(String text, float pitch, float rate, String gender) {
         mainHandler.post(() -> {
+            if (!callActive) return;
             keepListening = false;
             mainHandler.removeCallbacksAndMessages(null);
-            if (speechRecognizer != null) {
-                try { speechRecognizer.cancel(); } catch (Exception ignored) {}
-            }
+            destroySpeechRecognizerNow();
+
             if (!ttsReady || tts == null) {
                 pendingText = text;
                 pendingPitch = pitch;
@@ -160,6 +221,10 @@ public class MainActivity extends BridgeActivity {
 
     private void startNativeListening() {
         mainHandler.post(() -> {
+            if (!callActive) {
+                destroySpeechRecognizerNow();
+                return;
+            }
             keepListening = true;
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -174,15 +239,14 @@ public class MainActivity extends BridgeActivity {
             }
 
             try {
-                if (speechRecognizer != null) {
-                    speechRecognizer.destroy();
-                    speechRecognizer = null;
-                }
+                destroySpeechRecognizerNow();
                 speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
                 speechRecognizer.setRecognitionListener(new RecognitionListener() {
                     @Override
                     public void onReadyForSpeech(Bundle params) {
-                        evalJs("window.__onUserSpeechStart && window.__onUserSpeechStart()");
+                        if (callActive) {
+                            evalJs("window.__onUserSpeechStart && window.__onUserSpeechStart()");
+                        }
                     }
                     @Override public void onBeginningOfSpeech() {}
                     @Override public void onRmsChanged(float rmsdB) {}
@@ -191,16 +255,20 @@ public class MainActivity extends BridgeActivity {
 
                     @Override
                     public void onError(int error) {
+                        if (!callActive) {
+                            destroySpeechRecognizerNow();
+                            return;
+                        }
                         evalJs("window.__onUserSpeechEnd && window.__onUserSpeechEnd()");
-                        if (keepListening && (error == SpeechRecognizer.ERROR_NO_MATCH
+                        if (callActive && keepListening && (error == SpeechRecognizer.ERROR_NO_MATCH
                                 || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                                 || error == SpeechRecognizer.ERROR_CLIENT
                                 || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
                                 || error == 11)) {
                             mainHandler.postDelayed(() -> {
-                                if (keepListening) startNativeListening();
+                                if (callActive && keepListening) startNativeListening();
                             }, error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 800 : 500);
-                        } else if (keepListening) {
+                        } else if (callActive && keepListening) {
                             evalJs("window.__onVoiceStatus && window.__onVoiceStatus('Ketuk status untuk bicara')");
                         }
                     }
@@ -208,6 +276,8 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void onResults(Bundle results) {
                         keepListening = false;
+                        destroySpeechRecognizerNow();
+                        if (!callActive) return;
                         ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                         if (matches != null && !matches.isEmpty()) {
                             String text = matches.get(0);
@@ -219,6 +289,7 @@ public class MainActivity extends BridgeActivity {
 
                     @Override
                     public void onPartialResults(Bundle partialResults) {
+                        if (!callActive) return;
                         ArrayList<String> partial = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                         if (partial != null && !partial.isEmpty()) {
                             String text = partial.get(0);
@@ -237,7 +308,10 @@ public class MainActivity extends BridgeActivity {
                 intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
                 speechRecognizer.startListening(intent);
             } catch (Exception e) {
-                evalJs("window.__onUserSpeechEnd && window.__onUserSpeechEnd()");
+                destroySpeechRecognizerNow();
+                if (callActive) {
+                    evalJs("window.__onUserSpeechEnd && window.__onUserSpeechEnd()");
+                }
             }
         });
     }
@@ -246,30 +320,48 @@ public class MainActivity extends BridgeActivity {
         mainHandler.post(() -> {
             keepListening = false;
             mainHandler.removeCallbacksAndMessages(null);
-            try {
-                if (speechRecognizer != null) {
-                    speechRecognizer.stopListening();
-                    speechRecognizer.cancel();
-                }
-            } catch (Exception ignored) {}
+            destroySpeechRecognizerNow();
         });
+    }
+
+    private void endCallSessionInternal() {
+        callActive = false;
+        keepListening = false;
+        pendingText = null;
+        mainHandler.post(() -> {
+            mainHandler.removeCallbacksAndMessages(null);
+            destroySpeechRecognizerNow();
+            if (tts != null) {
+                try { tts.stop(); } catch (Exception ignored) {}
+            }
+        });
+        releaseCallScreenAndProximity();
     }
 
     @Override
     public void onDestroy() {
-        keepListening = false;
-        mainHandler.removeCallbacksAndMessages(null);
+        endCallSessionInternal();
         if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
-        if (speechRecognizer != null) {
-            speechRecognizer.destroy();
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {}
         }
         super.onDestroy();
     }
 
     public class AndroidVoiceBridge {
+        @JavascriptInterface
+        public void startCallSession() {
+            callActive = true;
+            acquireCallScreenAndProximity();
+        }
+
+        @JavascriptInterface
+        public void endCallSession() {
+            endCallSessionInternal();
+        }
+
         @JavascriptInterface
         public void speak(String text, float pitch, float rate, String gender) {
             speakInternal(text, pitch, rate, gender);
