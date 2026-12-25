@@ -108,6 +108,42 @@
       color: #667781;
       margin-top: 8px;
     }
+    .promo-wrap {
+      max-width: 860px;
+      margin: 4px auto 40px;
+      padding: 0 20px;
+    }
+    .promo-card {
+      background: #0B141A;
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+      border: 1px solid #1E293B;
+    }
+    .promo-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 12px;
+      color: #E2E8F0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .promo-pill {
+      background: rgba(29, 171, 97, 0.22);
+      color: #86EFAC;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .promo-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      display: block;
+      background: #000000;
+    }
     .grid {
       max-width: 960px;
       margin: 12px auto 48px;
@@ -189,6 +225,19 @@
         </a>
       </div>
       <div class="meta">Android 7.0+ • Signed APK v2 • Gratis &amp; Tanpa Server Tambahan</div>
+    </section>
+
+    <section class="promo-wrap" aria-label="Video Promosi WA Polisi">
+      <div class="promo-card">
+        <div class="promo-head">
+          <span>Tonton Demo &amp; Video Promosi WA Polisi</span>
+          <span class="promo-pill">HD • 1:30</span>
+        </div>
+        <video class="promo-video" controls playsinline preload="metadata" poster="./promo-poster.jpg">
+          <source src="./wa-polisi-promo.mp4" type="video/mp4" />
+          Browser Anda tidak mendukung pemutar video HTML5.
+        </video>
+      </div>
     </section>
 
     <section class="grid">
