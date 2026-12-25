@@ -1,0 +1,8 @@
+node_modules/
+dist/
+android/keystore.properties
+android/app/*.jks
+server/.env
+*.apk
+!docs/WA-Polisi-v1.0.0-release.apk
+*.aab

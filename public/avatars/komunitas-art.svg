@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect x="26" y="28" width="148" height="144" rx="28" fill="#E7FCE3" stroke="#111B21" stroke-width="3.5"/>
+  <!-- Top-left community group bubble -->
+  <rect x="38" y="42" width="60" height="44" rx="12" fill="#FFFFFF" stroke="#111B21" stroke-width="3"/>
+  <circle cx="68" cy="59" r="6" stroke="#111B21" stroke-width="2.5"/>
+  <path d="M56 76c0-6 5-9 12-9s12 3 12 9" stroke="#111B21" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="52" cy="61" r="4" stroke="#111B21" stroke-width="2.2"/>
+  <circle cx="84" cy="61" r="4" stroke="#111B21" stroke-width="2.2"/>
+  <!-- Top-right green megaphone/shield accent -->
+  <path d="M112 46l38-16 14 26-38 16-14-26z" fill="#25D366" stroke="#111B21" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M116 70l10 18" stroke="#111B21" stroke-width="3" stroke-linecap="round"/>
+  <!-- Bottom-left shield badge -->
+  <path d="M68 102l26 9v20c0 16-11 27-26 33-15-6-26-17-26-33v-20l26-9z" fill="#7AE582" stroke="#111B21" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M60 131l6 6 12-13" stroke="#111B21" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bottom-right WhatsApp chat grid -->
+  <rect x="106" y="96" width="56" height="62" rx="14" fill="#1DAB61" stroke="#111B21" stroke-width="3"/>
+  <path d="M120 118h28M120 130h20M120 142h24" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "appId": "com.wapolisi.app",
+  "appName": "WA Polisi",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
