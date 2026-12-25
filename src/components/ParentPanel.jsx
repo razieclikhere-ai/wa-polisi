@@ -10,6 +10,9 @@ import {
   Key,
   Phone,
   Video,
+  Info,
+  Code2,
+  Globe,
 } from 'lucide-react';
 import { POLICE_CONTACTS } from '../data/policeData';
 import { getAIStats, checkAIProviderStatus, FREE_AI_PROVIDERS } from '../utils/aiPolice';
@@ -98,6 +101,8 @@ export default function ParentPanel({
                 ? 'Setelan'
                 : section === 'panggilan'
                 ? 'Panggilan Masuk Polisi'
+                : section === 'info'
+                ? 'Info Aplikasi'
                 : 'AI Polisi & API Key'}
             </div>
             {section === 'main' && (
@@ -151,6 +156,13 @@ export default function ParentPanel({
                   iconBg: '#F5F3FF',
                   title: 'AI Polisi & Gemini API Key',
                   sub: geminiApiKey ? 'Gemini API Key terpasang + AI Gratis aktif' : 'AI Gratis aktif otomatis',
+                },
+                {
+                  id: 'info',
+                  icon: <Info size={20} color="#0284C7" />,
+                  iconBg: '#E0F2FE',
+                  title: 'Info Aplikasi & Developer',
+                  sub: 'Versi 1.0.2 • Dikembangkan oleh Fakhrurrazie Wali',
                 },
               ].map((item, idx) => (
                 <div
@@ -229,11 +241,125 @@ export default function ParentPanel({
               <span>Panggil Polisi Masuk Sekarang</span>
             </button>
 
-            <div style={{ textAlign: 'center', paddingTop: 10, color: '#8696A0', fontSize: 12 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#111B21' }}>
-                <ShieldCheck size={15} color="#1DAB61" /> WA Polisi
+            {/* Authentic WhatsApp-style Developer Footer */}
+            <div
+              onClick={() => setSection('info')}
+              style={{ textAlign: 'center', paddingTop: 18, paddingBottom: 8, cursor: 'pointer' }}
+            >
+              <div style={{ fontSize: 12.5, color: '#8696A0', marginBottom: 2 }}>from</div>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 15.5,
+                  fontWeight: 700,
+                  color: '#1DAB61',
+                  letterSpacing: '0.2px',
+                }}
+              >
+                <ShieldCheck size={16} color="#1DAB61" />
+                <span>Fakhrurrazie Wali</span>
               </div>
-              <div style={{ marginTop: 2 }}>Versi 1.0.1 (Release)</div>
+              <div style={{ marginTop: 4, fontSize: 11.5, color: '#94A3B8' }}>
+                WA Polisi • Versi 1.0.2 (Release)
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-SCREEN 3: INFO APLIKASI & DEVELOPER */}
+        {section === 'info' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 8 }}>
+            <div
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 18,
+                padding: '28px 20px',
+                border: '1px solid #EAEEF2',
+                textAlign: 'center',
+              }}
+            >
+              <img
+                src="./icon.png"
+                alt="WA Polisi"
+                style={{ width: 76, height: 76, objectFit: 'contain', margin: '0 auto 12px', display: 'block' }}
+              />
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#111B21' }}>WA Polisi</div>
+              <div style={{ fontSize: 13.5, color: '#667781', marginTop: 3 }}>Versi 1.0.2 (Production Release)</div>
+              <div
+                style={{
+                  marginTop: 16,
+                  paddingTop: 16,
+                  borderTop: '1px solid #F1F5F9',
+                }}
+              >
+                <div style={{ fontSize: 12, color: '#8696A0', marginBottom: 3 }}>Dikembangkan oleh</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#1DAB61' }}>Fakhrurrazie Wali</div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 16,
+                border: '1px solid #EAEEF2',
+                overflow: 'hidden',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px' }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: '#ECFDF5',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Code2 size={19} color="#1DAB61" />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#667781' }}>Developer</div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#111B21' }}>Fakhrurrazie Wali</div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: '14px 16px',
+                  borderTop: '1px solid #F1F5F9',
+                }}
+              >
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: '#EFF6FF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Globe size={19} color="#2563EB" />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#667781' }}>Website Resmi</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#111B21' }}>
+                    razieclikhere-ai.github.io/wa-polisi
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ textAlign: 'center', fontSize: 12, color: '#94A3B8', paddingTop: 6 }}>
+              &copy; 2026 Fakhrurrazie Wali • Semua Hak Dilindungi
             </div>
           </div>
         )}

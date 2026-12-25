@@ -55,6 +55,17 @@ export default function App() {
   const [viewingStatus, setViewingStatus] = useState(null);
   const [previewContact, setPreviewContact] = useState(null);
   const [scheduledToast, setScheduledToast] = useState('');
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFade, setSplashFade] = useState(false);
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setSplashFade(true), 1200);
+    const t2 = setTimeout(() => setShowSplash(false), 1550);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
 
   const [settings, setSettings] = useState(() => {
     try {
@@ -176,6 +187,52 @@ export default function App() {
         position: 'relative',
       }}
     >
+      {/* WhatsApp-style Launch Splash Screen ("from Fakhrurrazie Wali") */}
+      {showSplash && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            background: '#FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)',
+            paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 44px)',
+            opacity: splashFade ? 0 : 1,
+            transition: 'opacity 0.35s ease',
+            pointerEvents: splashFade ? 'none' : 'auto',
+          }}
+        >
+          <div />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <img
+              src="./icon.png"
+              alt="WA Polisi"
+              style={{ width: 88, height: 88, objectFit: 'contain' }}
+            />
+            <div style={{ fontSize: 22, fontWeight: 700, color: '#111B21', letterSpacing: '-0.3px' }}>
+              WA Polisi
+            </div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 13, color: '#8696A0', marginBottom: 3 }}>from</div>
+            <div
+              style={{
+                fontSize: 17,
+                fontWeight: 700,
+                color: '#1DAB61',
+                letterSpacing: '0.3px',
+              }}
+            >
+              Fakhrurrazie Wali
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Scheduled Call Toast */}
       {scheduledToast && (
         <div
